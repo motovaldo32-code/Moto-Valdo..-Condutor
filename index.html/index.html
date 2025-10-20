@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Moto Valdo | App do Condutor</title>
+    <!-- Carrega Tailwind CSS para Estilização Responsiva e Moderna -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome para Ícones -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- Leaflet CSS para Mapas (Gratuito) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+        crossorigin=""/>
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20n63W4aiwIWFoG3cO8FgrkmC/z66O60iV/7WFvE5l8="
+        crossorigin=""></script>
+    <style>
+        :root {
+            --primary-color: #f97316; /* Laranja da paleta 'Cor.png' */
+            --secondary-color: #fcd34d; /* Amarelo da paleta 'Cor.png' */
+            --gradient: linear-gradient(135deg, #ef4444, #f97316, #fcd34d); /* Gradiente da paleta 'Cor.png' */
+        }
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+        .btn-primary {
+            background: var(--gradient);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 9999px;
+            font-weight: 700;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            transition: all 0.2s;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+        }
+        .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+        .input-style {
+            padding: 12px;
+            border-radius: 12px;
+            border: 1px solid #d1d5db;
+            width: 100%;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .input-style:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.2);
+            outline: none;
+        }
+        .logo-container {
+            width: 120px;
+            height: 120px;
+            margin: 0 auto 16px;
+            border-radius: 50%;
+            overflow: hidden;
+            box-shadow: 0 0 0 8px rgba(255, 255, 255, 0.5), 0 10px 15px rgba(0, 0, 0, 0.2);
+        }
+        .map-container {
+            height: 300px;
+            width: 100%;
+            border-radius: 1rem;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+        }
+        #map {
+            height: 100%;
+            border-radius: 1rem;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <!-- Container Principal do Aplicativo -->
+    <div id="app-container" class="w-full max-w-md bg-white rounded-xl shadow-2xl p-6 md:p-8">
+
+        <!-- Logo Moto Valdo - Visível em todas as telas -->
+        <div class="logo-container">
+            <!-- Usando o Icon. 512.jpg como logomarca principal -->
+            <img src="https://placehold.co/512x512/3b82f6/ffffff?text=Moto+Valdo"
+                 onerror="this.onerror=null;this.src='uploaded:Icon. 512.jpg-8fd0e6dd-7e5a-4005-8294-c4d802574369';"
+                 alt="Logomarca Moto Valdo" class="w-full h-full object-cover">
+        </div>
+        <h1 id="app-title" class="text-center text-3xl font-extrabold mb-6 text-gray-800">
+            Moto Valdo Condutor
+        </h1>
+
+        <!-- Div para Mensagens de Erro/Sucesso -->
+        <div id="message-box" class="hidden p-3 mb-4 rounded-lg text-sm" role="alert"></div>
+
+        <!-- ****************************************************** -->
+        <!-- VIEW 1: LOGIN/REGISTRO -->
+        <!-- ****************************************************** -->
+        <div id="auth-view" data-view="auth" class="view">
+            <h2 class="text-xl font-bold mb-4 text-center text-gray-700">Acesse sua Conta</h2>
+            <form id="auth-form" class="space-y-4">
+                <div>
+                    <label for="auth-email" class="block text-sm font-medium text-gray-600 mb-1">E-mail</label>
+                    <input type="email" id="auth-email" placeholder="seu.email@exemplo.com" required class="input-style">
+                </div>
+                <div>
+                    <label for="auth-password" class="block text-sm font-medium text-gray-600 mb-1">Senha</label>
+                    <input type="password" id="auth-password" placeholder="Sua senha secreta" required class="input-style">
+                </div>
+                <div class="flex justify-between items-center text-sm">
+                    <button type="button" id="toggle-auth-mode" class="text-sm font-semibold text-orange-600 hover:text-orange-700 transition">
+                        Criar uma Conta
+                    </button>
+                    <button type="submit" id="auth-submit-btn" class="btn-primary w-1/2">Entrar</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- ****************************************************** -->
+        <!-- VIEW 2: PAINEL DO CONDUTOR (APÓS LOGIN) -->
+        <!-- ****************************************************** -->
+        <div id="driver-dashboard-view" data-view="dashboard" class="view hidden">
+            <h2 class="text-2xl font-bold mb-4 text-gray-700 flex items-center">
+                <i class="fas fa-motorcycle mr-2 text-orange-500"></i> Painel do Condutor
+            </h2>
+
+            <!-- Botão de Sair/Logout -->
+            <div class="flex justify-end mb-4">
+                <button id="logout-btn" class="text-xs text-red-500 hover:text-red-700 transition font-medium">
+                    <i class="fas fa-sign-out-alt mr-1"></i> Sair
+                </button>
+            </div>
+
+            <!-- Detalhes do Perfil -->
+            <div id="driver-profile-card" class="bg-yellow-50 border border-yellow-200 p-4 rounded-xl mb-6 shadow-md">
+                <h3 class="font-bold text-lg text-yellow-800 mb-2 flex items-center">
+                    <i class="fas fa-user-circle mr-2"></i> Meu Perfil
+                </h3>
+                <p class="text-sm text-gray-700"><span class="font-semibold">Nome:</span> <span id="driver-name-display"></span></p>
+                <p class="text-sm text-gray-700"><span class="font-semibold">Veículo:</span> <span id="driver-vehicle-display"></span> (<span id="driver-plate-display"></span>)</p>
+                <!-- CNH: Fica em branco se estiver vazio -->
+                <p class="text-sm text-gray-700"><span class="font-semibold">CNH:</span> <span id="driver-cnh-display" class="text-orange-600 font-mono"></span></p>
+                <p class="text-xs text-orange-500 mt-2">ID: <span id="driver-id-display" class="font-mono">...</span></p>
+                <button onclick="showView('profile-edit')" class="mt-3 text-xs font-semibold text-blue-500 hover:text-blue-700 transition">
+                    <i class="fas fa-edit mr-1"></i> Editar Dados
+                </button>
+            </div>
+
+            <!-- Mapa e Lista de Corridas Disponíveis -->
+            <h3 class="font-bold text-xl text-gray-800 mb-3 flex items-center">
+                <i class="fas fa-route mr-2 text-green-500"></i> Entregas em Tempo Real
+            </h3>
+
+            <div id="map-area" class="map-container mb-4">
+                <div id="map"></div>
+            </div>
+
+            <!-- Lista de Entregas -->
+            <div id="deliveries-list" class="space-y-3 max-h-64 overflow-y-auto pr-1">
+                <p id="no-deliveries" class="text-center text-gray-500 italic">Buscando novas entregas...</p>
+                <!-- Entregas serão inseridas aqui via JS -->
+            </div>
+        </div>
+
+        <!-- ****************************************************** -->
+        <!-- VIEW 3: EDIÇÃO DE PERFIL DO CONDUTOR -->
+        <!-- ****************************************************** -->
+        <div id="profile-edit-view" data-view="profile-edit" class="view hidden">
+            <h2 class="text-2xl font-bold mb-4 text-gray-700 flex items-center">
+                <i class="fas fa-edit mr-2 text-blue-500"></i> Editar Perfil
+            </h2>
+            <form id="profile-edit-form" class="space-y-4">
+                <!-- Campos de dados comuns (condutor/passageiro) -->
+                <div>
+                    <label for="edit-name" class="block text-sm font-medium text-gray-600 mb-1">Nome Completo</label>
+                    <input type="text" id="edit-name" required class="input-style">
+                </div>
+                <div>
+                    <label for="edit-phone" class="block text-sm font-medium text-gray-600 mb-1">Telefone</label>
+                    <input type="tel" id="edit-phone" required class="input-style" placeholder="(99) 99999-9999">
+                </div>
+
+                <h3 class="text-lg font-bold mt-6 mb-2 text-gray-700">Dados do Veículo</h3>
+
+                <!-- Campos Específicos do Condutor -->
+                <div>
+                    <label for="edit-cnh" class="block text-sm font-medium text-gray-600 mb-1">CNH (Apenas Números)</label>
+                    <input type="text" id="edit-cnh" class="input-style" placeholder="Deixe em branco se não tiver CNH">
+                    <p class="text-xs text-gray-500 mt-1">O campo CNH fica vazio no perfil se não for preenchido.</p>
+                </div>
+                <div>
+                    <label for="edit-vehicle-model" class="block text-sm font-medium text-gray-600 mb-1">Modelo da Moto</label>
+                    <input type="text" id="edit-vehicle-model" required class="input-style" placeholder="Ex: Honda Cargo 160">
+                </div>
+                <div>
+                    <label for="edit-plate" class="block text-sm font-medium text-gray-600 mb-1">Placa (Mercosul)</label>
+                    <input type="text" id="edit-plate" required class="input-style" placeholder="AAA-0A00">
+                </div>
+
+                <div class="flex justify-between pt-4">
+                    <button type="button" onclick="showView('dashboard')" class="text-sm font-semibold text-gray-500 hover:text-gray-700 transition">
+                        <i class="fas fa-arrow-left mr-1"></i> Voltar
+                    </button>
+                    <button type="submit" class="btn-primary w-1/2">
+                        <i class="fas fa-save mr-1"></i> Salvar Perfil
+                    </button>
+                </div>
+            </form>
+        </div>
+
+    </div>
+
+    <!-- Script de Inicialização e Lógica do Aplicativo -->
+    <script type="module">
+        // Variáveis globais MANDATÓRIAS (injetadas pelo ambiente)
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'motovaldo-default';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        // Importações do Firebase
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, onSnapshot, collection, query, updateDoc, where, getDocs, runTransaction, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Inicialização
+        setLogLevel('Debug');
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+
+        // Referências DOM
+        const appContainer = document.getElementById('app-container');
+        const messageBox = document.getElementById('message-box');
+        const authView = document.getElementById('auth-view');
+        const dashboardView = document.getElementById('driver-dashboard-view');
+        const profileEditView = document.getElementById('profile-edit-view');
+        const deliveriesList = document.getElementById('deliveries-list');
+
+        let currentUserId = null;
+        let map = null; // Instância do Leaflet Map
+        let mapMarkers = {}; // Para gerenciar os marcadores no mapa
+        let isAuthReady = false;
+
+        // --- FUNÇÕES DE UTILIDADE ---
+
+        function showMessage(message, type = 'success') {
+            messageBox.textContent = message;
+            messageBox.classList.remove('hidden', 'bg-red-100', 'text-red-700', 'bg-green-100', 'text-green-700');
+            if (type === 'error') {
+                messageBox.classList.add('bg-red-100', 'text-red-700');
+            } else {
+                messageBox.classList.add('bg-green-100', 'text-green-700');
+            }
+            setTimeout(() => {
+                messageBox.classList.add('hidden');
+            }, 5000);
+        }
+
+        function showView(viewId) {
+            document.querySelectorAll('.view').forEach(view => {
+                view.classList.add('hidden');
+            });
+            document.getElementById(`${viewId}-view`).classList.remove('hidden');
+
+            if (viewId === 'dashboard') {
+                initializeMap();
+            } else if (map) {
+                // Destrói o mapa quando não estiver na dashboard para evitar bugs de visualização
+                map.remove();
+                map = null;
+                mapMarkers = {};
+            }
+        }
+
+        // --- FUNÇÕES DE FIREBASE/FIRESTORE ---
+
+        // Caminhos de Coleção
+        const getUserDocRef = (uid) => doc(db, `/artifacts/${appId}/users/${uid}/user_data/profile`);
+        const getDeliveriesCollectionRef = () => collection(db, `/artifacts/${appId}/public/data/deliveries`);
+
+        /**
+         * 1. Estrutura de Dados do Condutor no Firestore (Privada)
+         * Coleção: /artifacts/{appId}/users/{userId}/user_data/profile/{profile_doc_id}
+         * Documento: profile
+         *
+         * Campos:
+         * - role: 'driver'
+         * - name: string
+         * - phone: string
+         * - email: string (do Auth, mas copiado aqui para consulta)
+         * - CNH: string (Pode ser vazio, mas existe)
+         * - vehicleModel: string
+         * - plate: string
+         */
+        async function fetchUserProfile(uid) {
+            try {
+                const docSnap = await getDoc(getUserDocRef(uid));
+                if (docSnap.exists()) {
+                    return docSnap.data();
+                }
+                return null;
+            } catch (e) {
+                console.error("Erro ao buscar perfil:", e);
+                return null;
+            }
+        }
+
+        async function saveUserProfile(uid, profileData) {
+            try {
+                await setDoc(getUserDocRef(uid), { ...profileData, role: 'driver' }, { merge: true });
+                return true;
+            } catch (e) {
+                console.error("Erro ao salvar perfil:", e);
+                showMessage("Erro ao salvar perfil. Tente novamente.", 'error');
+                return false;
+            }
+        }
+
+        // --- FUNÇÕES DE MAPA (LEAFLET) ---
+
+        function initializeMap() {
+            if (map) return; // Já inicializado
+
+            const initialCoords = [-15.7801, -47.9292]; // Coordenadas de Brasília (ponto central do Brasil)
+            map = L.map('map').setView(initialCoords, 4);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+            }).addTo(map);
+
+            // Adiciona marcador do Condutor na posição inicial
+            L.marker(initialCoords, { title: 'Sua Posição (Simulada)' }).addTo(map)
+                .bindPopup("Você está aqui!").openPopup();
+        }
+
+        function updateMapWithDelivery(delivery) {
+            const deliveryId = delivery.id;
+            const pickup = delivery.pickupLocation;
+            const dropoff = delivery.dropoffLocation;
+
+            // Remove marcadores antigos desta entrega
+            if (mapMarkers[deliveryId]) {
+                mapMarkers[deliveryId].forEach(marker => map.removeLayer(marker));
+            }
+            mapMarkers[deliveryId] = [];
+
+            // Ícone de Origem (Pickup)
+            const pickupIcon = L.divIcon({
+                className: 'custom-div-icon bg-red-600 text-white rounded-full p-1 shadow-lg',
+                html: '<i class="fas fa-box"></i>',
+                iconSize: [30, 30],
+                iconAnchor: [15, 15]
+            });
+
+            // Ícone de Destino (Dropoff)
+            const dropoffIcon = L.divIcon({
+                className: 'custom-div-icon bg-green-600 text-white rounded-full p-1 shadow-lg',
+                html: '<i class="fas fa-flag"></i>',
+                iconSize: [30, 30],
+                iconAnchor: [15, 15]
+            });
+
+            const pickupMarker = L.marker([pickup.lat, pickup.lng], { icon: pickupIcon, title: `Origem: ${pickup.address}` }).addTo(map)
+                .bindPopup(`<b>ORIGEM:</b> ${pickup.address}<br>Entrega #${deliveryId.substring(0, 5)}`);
+
+            const dropoffMarker = L.marker([dropoff.lat, dropoff.lng], { icon: dropoffIcon, title: `Destino: ${dropoff.address}` }).addTo(map)
+                .bindPopup(`<b>DESTINO:</b> ${dropoff.address}<br>Pagamento: ${delivery.paymentMethod}`);
+
+            mapMarkers[deliveryId].push(pickupMarker, dropoffMarker);
+
+            // Ajusta a visualização para incluir os dois pontos
+            const bounds = L.latLngBounds([[pickup.lat, pickup.lng], [dropoff.lat, dropoff.lng]]);
+            map.fitBounds(bounds, { padding: [50, 50] });
+        }
+
+
+        // --- FUNÇÃO DE RENDERIZAÇÃO DE ENTREGAS ---
+
+        function renderDeliveryCard(delivery) {
+            const paymentIcon = delivery.paymentMethod === 'Pix'
+                ? '<i class="fab fa-pix text-green-600 mr-1"></i> Pix'
+                : '<i class="fas fa-money-bill-wave text-gray-600 mr-1"></i> Espécie';
+
+            const card = document.createElement('div');
+            card.id = `delivery-${delivery.id}`;
+            card.className = 'bg-white p-4 rounded-xl shadow-md border-l-4 border-orange-500 hover:shadow-lg transition cursor-pointer';
+            card.innerHTML = `
+                <div class="flex justify-between items-start mb-2">
+                    <span class="font-bold text-lg text-gray-800">Entrega #${delivery.id.substring(0, 5)}</span>
+                    <span class="text-xl font-extrabold text-orange-600">R$ ${delivery.price_brl.toFixed(2).replace('.', ',')}</span>
+                </div>
+                <div class="text-sm text-gray-600 space-y-1">
+                    <p><i class="fas fa-location-arrow text-red-500 w-4"></i> Origem: <span class="font-medium">${delivery.pickupLocation.address}</span></p>
+                    <p><i class="fas fa-map-pin text-green-500 w-4"></i> Destino: <span class="font-medium">${delivery.dropoffLocation.address}</span></p>
+                    <p class="mt-2"><span class="font-semibold">${paymentIcon}</span></p>
+                </div>
+                <div class="mt-3 flex justify-end space-x-2">
+                    <button data-delivery-id="${delivery.id}" class="btn-primary text-sm py-2 px-4 accept-delivery-btn">
+                        Aceitar Corrida <i class="fas fa-arrow-right ml-1"></i>
+                    </button>
+                </div>
+            `;
+            // Adiciona evento para focar no mapa
+            card.addEventListener('click', () => {
+                updateMapWithDelivery(delivery);
+            });
+            return card;
+        }
+
+
+        // --- FUNÇÃO PRINCIPAL DE FIREBASE LISTENER DE ENTREGAS ---
+
+        function setupDeliveryListener() {
+            const q = query(getDeliveriesCollectionRef(), where("status", "==", "pending"));
+
+            onSnapshot(q, (snapshot) => {
+                let hasDeliveries = false;
+                const fragment = document.createDocumentFragment();
+                deliveriesList.innerHTML = '';
+
+                snapshot.docChanges().forEach((change) => {
+                    const delivery = { id: change.doc.id, ...change.doc.data() };
+
+                    if (change.type === "added" || change.type === "modified") {
+                        const existingCard = document.getElementById(`delivery-${delivery.id}`);
+                        if (!existingCard) {
+                            fragment.appendChild(renderDeliveryCard(delivery));
+                        }
+                        hasDeliveries = true;
+                    } else if (change.type === "removed") {
+                        const cardToRemove = document.getElementById(`delivery-${delivery.id}`);
+                        if (cardToRemove) {
+                            cardToRemove.remove();
+                        }
+                    }
+                });
+
+                if (fragment.children.length > 0) {
+                    deliveriesList.appendChild(fragment);
+                    hasDeliveries = true;
+                }
+
+                document.getElementById('no-deliveries').classList.toggle('hidden', hasDeliveries);
+                attachAcceptDeliveryListeners();
+
+            }, (error) => {
+                console.error("Erro no listener de entregas:", error);
+                showMessage("Erro ao carregar entregas: " + error.message, 'error');
+            });
+        }
+
+        // --- LÓGICA DE TRANSAÇÃO PARA ACEITAR ENTREGA ---
+
+        function attachAcceptDeliveryListeners() {
+            document.querySelectorAll('.accept-delivery-btn').forEach(button => {
+                button.onclick = (e) => handleAcceptDelivery(e.target.dataset.deliveryId);
+            });
+        }
+
+        async function handleAcceptDelivery(deliveryId) {
+            if (!currentUserId) {
+                showMessage("Você precisa estar logado para aceitar uma corrida.", 'error');
+                return;
+            }
+
+            const deliveryRef = doc(db, `/artifacts/${appId}/public/data/deliveries/${deliveryId}`);
+
+            try {
+                await runTransaction(db, async (transaction) => {
+                    const sfDoc = await transaction.get(deliveryRef);
+
+                    if (!sfDoc.exists) {
+                        throw new Error("Entrega não encontrada.");
+                    }
+
+                    const delivery = sfDoc.data();
+
+                    if (delivery.status !== "pending") {
+                        throw new Error("Esta corrida já foi aceita por outro condutor.");
+                    }
+
+                    // 2. Estrutura de Dados da Entrega (Pública)
+                    // Atualiza o status para 'accepted' e atribui o driverId
+                    transaction.update(deliveryRef, {
+                        status: "accepted",
+                        driverId: currentUserId,
+                        acceptedAt: new Date()
+                    });
+                });
+
+                showMessage(`Corrida #${deliveryId.substring(0, 5)} aceita com sucesso!`, 'success');
+                // Após aceitar, a corrida deve ser removida da lista "pending" pelo listener.
+                // O condutor seria redirecionado para a tela de corrida ativa, que não implementaremos aqui.
+
+            } catch (e) {
+                console.error("Erro ao aceitar corrida: ", e);
+                // O erro de "já aceita" será capturado aqui
+                showMessage(e.message, 'error');
+            }
+        }
+
+
+        // --- LÓGICA DE AUTENTICAÇÃO E PERFIL ---
+
+        function updateUI(user, profile = null) {
+            if (user) {
+                currentUserId = user.uid;
+                document.getElementById('driver-id-display').textContent = currentUserId.substring(0, 10) + '...';
+
+                if (profile) {
+                    // Preenche dados do Perfil
+                    document.getElementById('driver-name-display').textContent = profile.name || 'N/A';
+                    document.getElementById('driver-vehicle-display').textContent = profile.vehicleModel || 'N/A';
+                    document.getElementById('driver-plate-display').textContent = profile.plate || 'N/A';
+
+                    // CNH: Deixa o campo branco se estiver vazio (como solicitado)
+                    document.getElementById('driver-cnh-display').textContent = profile.CNH || '';
+
+                    // Preenche formulário de edição
+                    document.getElementById('edit-name').value = profile.name || '';
+                    document.getElementById('edit-phone').value = profile.phone || '';
+                    document.getElementById('edit-cnh').value = profile.CNH || '';
+                    document.getElementById('edit-vehicle-model').value = profile.vehicleModel || '';
+                    document.getElementById('edit-plate').value = profile.plate || '';
+
+                    showView('dashboard');
+                    setupDeliveryListener(); // Inicia o listener de entregas após o login
+                } else {
+                    // Se logou mas não tem perfil (novo usuário), redireciona para edição/complemento
+                    showView('profile-edit');
+                    showMessage("Bem-vindo(a)! Complete seu cadastro de Condutor para começar a receber corridas.", 'success');
+                }
+            } else {
+                currentUserId = null;
+                showView('auth');
+            }
+        }
+
+        // Listener de Estado de Autenticação
+        onAuthStateChanged(auth, async (user) => {
+            if (initialAuthToken && !isAuthReady) {
+                // Tenta login com token personalizado se for o primeiro carregamento
+                try {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                    showMessage("Login automático via Canvas OK.", 'success');
+                } catch (error) {
+                    console.warn("Erro ao fazer login com token inicial:", error);
+                    showMessage("Erro no login automático. Faça o login manualmente.", 'error');
+                    await signInAnonymously(auth); // Fallback para anônimo para Firestore funcionar
+                }
+                isAuthReady = true;
+                // Re-chama onAuthStateChanged para processar o usuário logado
+                return;
+            }
+
+            if (user) {
+                const profile = await fetchUserProfile(user.uid);
+                updateUI(user, profile);
+            } else {
+                updateUI(null);
+            }
+        });
+
+        // Toggle entre Login e Cadastro
+        document.getElementById('toggle-auth-mode').addEventListener('click', (e) => {
+            const form = document.getElementById('auth-form');
+            const isLogin = e.target.textContent === 'Criar uma Conta';
+
+            if (isLogin) {
+                e.target.textContent = 'Já tenho uma Conta';
+                document.getElementById('auth-submit-btn').textContent = 'Cadastrar';
+            } else {
+                e.target.textContent = 'Criar uma Conta';
+                document.getElementById('auth-submit-btn').textContent = 'Entrar';
+            }
+            form.dataset.mode = isLogin ? 'register' : 'login';
+        });
+
+        // Submissão do Formulário de Login/Cadastro
+        document.getElementById('auth-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('auth-email').value;
+            const password = document.getElementById('auth-password').value;
+            const mode = e.target.dataset.mode || 'login';
+
+            try {
+                if (mode === 'register') {
+                    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+                    // Cria o perfil básico após o registro
+                    await saveUserProfile(userCredential.user.uid, { email: email, name: email, CNH: '', phone: '', vehicleModel: '', plate: '' });
+                    showMessage("Cadastro realizado com sucesso! Complete seus dados de perfil.", 'success');
+                } else {
+                    await signInWithEmailAndPassword(auth, email, password);
+                    showMessage("Login realizado com sucesso!", 'success');
+                }
+            } catch (error) {
+                console.error(error);
+                let errorMessage = "Erro na autenticação. Verifique e-mail/senha.";
+                if (error.code === 'auth/email-already-in-use') {
+                    errorMessage = 'Este e-mail já está em uso.';
+                } else if (error.code === 'auth/invalid-email') {
+                    errorMessage = 'E-mail inválido.';
+                } else if (error.code === 'auth/weak-password') {
+                    errorMessage = 'A senha deve ter pelo menos 6 caracteres.';
+                }
+                showMessage(errorMessage, 'error');
+            }
+        });
+
+        // Logout
+        document.getElementById('logout-btn').addEventListener('click', async () => {
+            try {
+                await signOut(auth);
+                showMessage("Você foi desconectado(a).", 'success');
+                // O listener onAuthStateChanged cuidará da mudança de tela
+            } catch (error) {
+                showMessage("Erro ao fazer logout.", 'error');
+            }
+        });
+
+        // Submissão do Formulário de Edição de Perfil
+        document.getElementById('profile-edit-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            if (!currentUserId) {
+                showMessage("Erro: Usuário não logado.", 'error');
+                return;
+            }
+
+            const profileData = {
+                name: document.getElementById('edit-name').value,
+                phone: document.getElementById('edit-phone').value,
+                CNH: document.getElementById('edit-cnh').value, // Pode ser uma string vazia
+                vehicleModel: document.getElementById('edit-vehicle-model').value,
+                plate: document.getElementById('edit-plate').value,
+                email: auth.currentUser.email // Garante que o email está no perfil
+            };
+
+            const success = await saveUserProfile(currentUserId, profileData);
+            if (success) {
+                showMessage("Perfil atualizado com sucesso!", 'success');
+                // Força a atualização da UI com os novos dados
+                const newProfile = await fetchUserProfile(currentUserId);
+                updateUI(auth.currentUser, newProfile);
+            }
+        });
+
+        // Inicialização inicial
+        showView('auth');
+    </script>
+</body>
+</html>
